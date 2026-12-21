@@ -193,9 +193,9 @@ class MainActivity : Activity() {
                 val c = (url.openConnection() as HttpURLConnection).apply { connectTimeout = 7000; readTimeout = 7000 }
                 val current = JSONObject(c.inputStream.bufferedReader().use { it.readText() }).getJSONObject("current")
                 c.disconnect()
-                t = "\${current.getDouble("temperature_2m").toInt()}°"
+                t = "${current.getDouble("temperature_2m").toInt()}°"
                 val pair = weatherText(current.getInt("weather_code"))
-                desc = "\${pair.first}  •  ветер \${current.getDouble("wind_speed_10m").toInt()} км/ч"
+                desc = "${pair.first}  •  ветер ${current.getDouble("wind_speed_10m").toInt()} км/ч"
                 icon = pair.second
             } catch (_: Exception) { }
             runOnUiThread { if (!isFinishing) { temp.text = t; condition.text = desc; weatherIcon.text = icon } }
