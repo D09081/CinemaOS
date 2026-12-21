@@ -3,40 +3,29 @@ package com.d09081.cinemaos
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Color
-import android.graphics.Typeface
+import android.graphics.*
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
 import android.view.View
+import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
-    private val purple = Color.rgb(157, 115, 255)
-    private val white = Color.rgb(248, 247, 255)
-    private val muted = Color.rgb(165, 168, 190)
-    private val worker = Executors.newSingleThreadExecutor()
-    private val handler = Handler(Looper.getMainLooper())
+    private val white = Color.rgb(250, 249, 255)
+    private val muted = Color.rgb(211, 207, 231)
     private lateinit var clock: TextView
     private lateinit var date: TextView
-    private lateinit var temp: TextView
-    private lateinit var condition: TextView
-    private lateinit var weatherIcon: TextView
-    private lateinit var apps: LinearLayout
-    private lateinit var appsScroll: HorizontalScrollView
-
+    private lateinit var dock: LinearLayout
+    private val handler = Handler(Looper.getMainLooper())
     private val ticker = object : Runnable {
         override fun run() {
             val now = Date()
@@ -49,182 +38,247 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-        window.statusBarColor = Color.rgb(8, 9, 18)
-        window.navigationBarColor = Color.rgb(8, 9, 18)
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
         render()
         handler.post(ticker)
-        refreshWeather()
     }
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
-        worker.shutdownNow()
         super.onDestroy()
     }
 
     private fun render() {
-        val root = LinearLayout(this).apply {
+        val root = FrameLayout(this)
+        root.addView(CinematicBackdrop(this), FrameLayout.LayoutParams(-1, -1))
+
+        val shade = View(this).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(0x35050818, 0x08050818, 0x55050818.toInt(), 0x99050818.toInt()))
+        }
+        root.addView(shade, FrameLayout.LayoutParams(-1, -1))
+
+        val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(56), dp(26), dp(56), dp(22))
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.rgb(23, 21, 48), Color.rgb(8, 10, 20), Color.rgb(18, 12, 35)))
+            setPadding(dp(64), dp(34), dp(64), dp(34))
         }
-        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val logo = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        logo.addView(label("CINEMAOS", 22f, white, true))
-        logo.addView(label("ТВОЙ ТВ. ТВОИ ПРАВИЛА.", 9f, purple, true))
-        header.addView(logo, LinearLayout.LayoutParams(dp(220), -2))
-        val nav = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        nav.addView(navItem("⌂  Главная", true))
-        nav.addView(navItem("▦  Все приложения", false).apply { setOnClickListener { apps.getChildAt(0)?.requestFocus() } })
-        nav.addView(navItem("⚙  Настройки", false).apply { setOnClickListener { toast("Настройки появятся в следующем обновлении") } })
-        header.addView(nav, LinearLayout.LayoutParams(0, -2, 1f))
-        val time = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END }
-        clock = label("--:--", 30f, white, true).apply { gravity = Gravity.END }
-        date = label("", 12f, muted, false).apply { gravity = Gravity.END }
-        time.addView(clock); time.addView(date)
-        header.addView(time, LinearLayout.LayoutParams(dp(210), -2))
-        root.addView(header)
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.TOP or Gravity.CENTER_VERTICAL
+        }
+        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        brand.addView(text("CINEMAOS", 18f, white, true))
+        brand.addView(text("YOUR HOME CINEMA", 9f, 0xFFD4C8FF.toInt(), true))
+        header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
 
-        val middle = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val hero = LinearLayout(this).apply {
+        val timeBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END }
+        clock = text("--:--", 38f, white, false).apply { gravity = Gravity.END }
+        date = text("", 12f, muted, false).apply { gravity = Gravity.END }
+        timeBox.addView(clock)
+        timeBox.addView(date)
+        header.addView(timeBox)
+        content.addView(header)
+
+        val spacer = View(this)
+        content.addView(spacer, LinearLayout.LayoutParams(1, 0, 1f))
+
+        val hint = text("ВАШ ВЕЧЕР. ВАШ ВЫБОР.", 11f, 0xFFE7DFFF.toInt(), true)
+        hint.letterSpacing = 0.18f
+        content.addView(hint)
+
+        val title = text("Просто включи\nи наслаждайся.", 34f, white, true)
+        title.setShadowLayer(dp(18).toFloat(), 0f, dp(3).toFloat(), 0x99000000.toInt())
+        val titleLp = LinearLayout.LayoutParams(-1, -2)
+        titleLp.topMargin = dp(8)
+        content.addView(title, titleLp)
+
+        val subtitle = text("Всё любимое — в одном месте", 14f, muted, false)
+        val subLp = LinearLayout.LayoutParams(-1, -2)
+        subLp.topMargin = dp(8)
+        content.addView(subtitle, subLp)
+
+        val dockShell = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(34), dp(22), dp(28), dp(22))
-            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(65, 44, 112), Color.rgb(31, 31, 59), Color.rgb(24, 27, 44))).apply {
-                cornerRadius = dp(26).toFloat()
-                setStroke(dp(1), Color.rgb(86, 69, 133))
-            }
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = glassBackground()
+            elevation = dp(8).toFloat()
         }
-        hero.addView(label("ВАШ ВЕЧЕР НАЧИНАЕТСЯ ЗДЕСЬ", 11f, Color.rgb(205, 187, 255), true))
-        hero.addView(label("Всё любимое —\nна одном экране", 31f, white, true).apply { setPadding(0, dp(8), 0, dp(8)) })
-        hero.addView(label("Фильмы, сериалы и приложения — в одном месте.", 14f, muted, false))
-        hero.addView(label("Выбери плитку пультом и нажми OK  →", 12f, Color.rgb(214, 203, 245), true).apply { setPadding(0, dp(17), 0, 0) })
-        middle.addView(hero, LinearLayout.LayoutParams(0, dp(218), 1f))
-
-        val weather = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-            setPadding(dp(18), dp(14), dp(18), dp(14))
-            background = rounded(Color.rgb(25, 30, 49), 24, Color.rgb(58, 64, 96))
+        val dockTitle = text("ПРИЛОЖЕНИЯ", 9f, 0xFFD8D0F0.toInt(), true)
+        dockTitle.letterSpacing = 0.16f
+        dockTitle.setPadding(dp(8), 0, 0, dp(8))
+        dockShell.addView(dockTitle)
+        val scroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            clipToPadding = false
+            descendantFocusability = ViewGroupFocusability.AFTER_DESCENDANTS
         }
-        weather.addView(label("ПОГОДА • БЕЛГОРОД", 11f, muted, true))
-        weatherIcon = label("☀", 36f, Color.rgb(255, 207, 117), true).apply { gravity = Gravity.CENTER }
-        temp = label("Загрузка…", 28f, white, true).apply { gravity = Gravity.CENTER }
-        condition = label("Получаем погоду", 12f, muted, false).apply { gravity = Gravity.CENTER }
-        weather.addView(weatherIcon, LinearLayout.LayoutParams(-1, dp(50)))
-        weather.addView(temp); weather.addView(condition)
-        val weatherLp = LinearLayout.LayoutParams(dp(238), dp(218)); weatherLp.leftMargin = dp(18)
-        middle.addView(weather, weatherLp)
-        val middleLp = LinearLayout.LayoutParams(-1, -2); middleLp.topMargin = dp(25)
-        root.addView(middle, middleLp)
+        dock = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        scroll.addView(dock)
+        dockShell.addView(scroll, LinearLayout.LayoutParams(-1, dp(92)))
+        val dockLp = LinearLayout.LayoutParams(-1, -2)
+        dockLp.topMargin = dp(26)
+        content.addView(dockShell, dockLp)
 
-        val section = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        section.addView(label("Мои приложения", 22f, white, true), LinearLayout.LayoutParams(0, -2, 1f))
-        section.addView(label("Управление пультом  •  OK — открыть", 11f, muted, false))
-        val sectionLp = LinearLayout.LayoutParams(-1, -2); sectionLp.topMargin = dp(23); sectionLp.bottomMargin = dp(10)
-        root.addView(section, sectionLp)
+        val footer = text("OK  ОТКРЫТЬ     •     BACK  НАЗАД", 9f, 0xBFE7E1F7.toInt(), true)
+        footer.gravity = Gravity.CENTER
+        val footLp = LinearLayout.LayoutParams(-1, -2)
+        footLp.topMargin = dp(12)
+        content.addView(footer, footLp)
 
-        appsScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; clipToPadding = false; setPadding(dp(3), dp(5), dp(3), dp(8)) }
-        apps = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        appsScroll.addView(apps)
-        root.addView(appsScroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        fillApps()
-
-        val footer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        footer.addView(label("●  CINEMAOS", 10f, purple, true), LinearLayout.LayoutParams(0, -2, 1f))
-        footer.addView(label("Домашний экран  •  Белгород", 10f, muted, false))
-        val footerLp = LinearLayout.LayoutParams(-1, -2); footerLp.topMargin = dp(8)
-        root.addView(footer, footerLp)
+        root.addView(content, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
+        fillApps()
     }
 
-    private fun navItem(title: String, active: Boolean) = label(title, 12f, if (active) white else muted, true).apply {
-        gravity = Gravity.CENTER
-        setPadding(dp(15), dp(10), dp(15), dp(10))
-        background = rounded(if (active) Color.rgb(60, 47, 94) else Color.TRANSPARENT, 18, if (active) purple else Color.TRANSPARENT)
-        isFocusable = true; isClickable = true
-        setOnFocusChangeListener { v, focus -> v.background = rounded(if (focus || active) Color.rgb(60, 47, 94) else Color.TRANSPARENT, 18, if (focus || active) purple else Color.TRANSPARENT) }
-    }
+    private object ViewGroupFocusability { const val AFTER_DESCENDANTS = 0x40000 }
 
     private fun fillApps() {
-        apps.removeAllViews()
+        dock.removeAllViews()
         val pm = packageManager
         val found = LinkedHashMap<String, android.content.pm.ResolveInfo>()
-        val queries = listOf(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER), Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER))
-        queries.forEach { q ->
+        val queries = listOf(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER),
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        )
+        queries.forEach { query ->
             @Suppress("DEPRECATION")
-            pm.queryIntentActivities(q, PackageManager.MATCH_ALL).forEach { info ->
+            pm.queryIntentActivities(query, PackageManager.MATCH_ALL).forEach { info ->
                 val pkg = info.activityInfo?.packageName ?: return@forEach
                 if (pkg != packageName) found.putIfAbsent(pkg, info)
             }
         }
-        val list = found.values.sortedBy { it.loadLabel(pm).toString().lowercase(Locale.getDefault()) }
-        if (list.isEmpty()) { apps.addView(label("Приложения не найдены", 16f, muted, false)); return }
-        list.forEachIndexed { index, info ->
+        val apps = found.values.sortedBy { it.loadLabel(pm).toString().lowercase(Locale.getDefault()) }
+        if (apps.isEmpty()) {
+            dock.addView(text("Приложения не найдены", 13f, white, false))
+            return
+        }
+        apps.forEachIndexed { index, info ->
             val tile = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-                setPadding(dp(12), dp(13), dp(12), dp(10))
-                background = rounded(Color.rgb(25, 28, 45), 20, Color.rgb(44, 48, 72))
-                isFocusable = true; isFocusableInTouchMode = true; isClickable = true
-                setOnFocusChangeListener { v, focus ->
-                    v.background = rounded(if (focus) Color.rgb(60, 46, 93) else Color.rgb(25, 28, 45), 20, if (focus) purple else Color.rgb(44, 48, 72))
-                    v.scaleX = if (focus) 1.06f else 1f; v.scaleY = if (focus) 1.06f else 1f
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), dp(8), dp(16), dp(8))
+                background = rounded(0x22FFFFFF, 16, 0x35FFFFFF)
+                isFocusable = true
+                isClickable = true
+                setOnFocusChangeListener { view, focus ->
+                    view.background = rounded(if (focus) 0x55A78BFF else 0x22FFFFFF, 16, if (focus) 0xFFD4C2FF.toInt() else 0x35FFFFFF)
+                    view.scaleX = if (focus) 1.04f else 1f
+                    view.scaleY = if (focus) 1.04f else 1f
                 }
                 setOnClickListener {
                     val launch = pm.getLaunchIntentForPackage(info.activityInfo.packageName)
                         ?: Intent(Intent.ACTION_MAIN).setClassName(info.activityInfo.packageName, info.activityInfo.name)
-                    try { startActivity(launch) } catch (_: Exception) { toast("Не удалось открыть приложение") }
+                    try { startActivity(launch) } catch (_: Exception) {
+                        android.widget.Toast.makeText(this@MainActivity, "Не удалось открыть приложение", android.widget.Toast.LENGTH_SHORT).show()
+                    }
                 }
             }
-            tile.addView(ImageView(this).apply { setImageDrawable(info.loadIcon(pm)); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(dp(58), dp(58)))
-            tile.addView(label(info.loadLabel(pm).toString(), 13f, white, true).apply {
-                gravity = Gravity.CENTER; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, dp(9), 0, 0)
-            }, LinearLayout.LayoutParams(-1, dp(40)))
-            val lp = LinearLayout.LayoutParams(dp(150), dp(138)); if (index > 0) lp.leftMargin = dp(14)
-            apps.addView(tile, lp)
+            tile.addView(ImageView(this).apply {
+                setImageDrawable(info.loadIcon(pm))
+                scaleType = ImageView.ScaleType.FIT_CENTER
+            }, LinearLayout.LayoutParams(dp(42), dp(42)))
+            val name = text(info.loadLabel(pm).toString(), 12f, white, true)
+            name.maxLines = 1
+            name.setPadding(dp(10), 0, 0, 0)
+            tile.addView(name)
+            val lp = LinearLayout.LayoutParams(-2, dp(64))
+            if (index > 0) lp.leftMargin = dp(9)
+            dock.addView(tile, lp)
             if (index == 0) tile.requestFocus()
         }
     }
 
-    private fun refreshWeather() {
-        worker.execute {
-            var t = "--°"; var desc = "Нет соединения"; var icon = "☁"
-            try {
-                val url = URL("https://api.open-meteo.com/v1/forecast?latitude=50.5956&longitude=36.5873&current=temperature_2m,weather_code,wind_speed_10m&timezone=Europe%2FMoscow")
-                val c = (url.openConnection() as HttpURLConnection).apply { connectTimeout = 7000; readTimeout = 7000 }
-                val current = JSONObject(c.inputStream.bufferedReader().use { it.readText() }).getJSONObject("current")
-                c.disconnect()
-                t = "${current.getDouble("temperature_2m").toInt()}°"
-                val pair = weatherText(current.getInt("weather_code"))
-                desc = "${pair.first}  •  ветер ${current.getDouble("wind_speed_10m").toInt()} км/ч"
-                icon = pair.second
-            } catch (_: Exception) { }
-            runOnUiThread { if (!isFinishing) { temp.text = t; condition.text = desc; weatherIcon.text = icon } }
-        }
+    private fun glassBackground() = GradientDrawable(
+        GradientDrawable.Orientation.TOP_BOTTOM,
+        intArrayOf(0x66FFFFFF, 0x24FFFFFF, 0x18FFFFFF)
+    ).apply {
+        cornerRadius = dp(23).toFloat()
+        setStroke(dp(1), 0x66FFFFFF)
     }
 
-    private fun weatherText(code: Int): Pair<String, String> = when (code) {
-        0 -> "Ясно" to "☀"
-        1, 2 -> "Малооблачно" to "🌤"
-        3 -> "Облачно" to "☁"
-        45, 48 -> "Туман" to "🌫"
-        51, 53, 55, 56, 57 -> "Морось" to "🌦"
-        61, 63, 65, 66, 67, 80, 81, 82 -> "Дождь" to "🌧"
-        71, 73, 75, 77, 85, 86 -> "Снег" to "❄"
-        95, 96, 99 -> "Гроза" to "⛈"
-        else -> "Погода сейчас" to "☁"
+    private fun rounded(color: Int, radius: Int, stroke: Int) = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = dp(radius).toFloat()
+        setStroke(dp(1), stroke)
     }
 
-    private fun label(value: String, size: Float, color: Int, bold: Boolean) = TextView(this).apply {
-        text = value; textSize = size; setTextColor(color)
+    private fun text(value: String, size: Float, color: Int, bold: Boolean) = TextView(this).apply {
+        text = value
+        textSize = size
+        setTextColor(color)
         typeface = Typeface.create("sans-serif", if (bold) Typeface.BOLD else Typeface.NORMAL)
         includeFontPadding = true
     }
 
-    private fun rounded(color: Int, radius: Int, stroke: Int = Color.TRANSPARENT) = GradientDrawable().apply {
-        setColor(color); cornerRadius = dp(radius).toFloat()
-        if (stroke != Color.TRANSPARENT) setStroke(dp(1), stroke)
-    }
-
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
-    private fun toast(message: String) = android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_SHORT).show()
+
+    private class CinematicBackdrop(context: android.content.Context) : View(context) {
+        private val sky = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val mountain = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val lake = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val star = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val path = Path()
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val w = width.toFloat()
+            val h = height.toFloat()
+            canvas.drawColor(Color.rgb(8, 10, 28))
+            sky.shader = LinearGradient(0f, 0f, 0f, h * .72f,
+                intArrayOf(Color.rgb(22, 18, 65), Color.rgb(75, 38, 112), Color.rgb(18, 24, 58)),
+                null, Shader.TileMode.CLAMP)
+            canvas.drawRect(0f, 0f, w, h, sky)
+            sky.shader = RadialGradient(w * .25f, h * .47f, w * .55f,
+                intArrayOf(0x88C05AFF.toInt(), 0x226B48C8, 0x006B48C8), null, Shader.TileMode.CLAMP)
+            canvas.drawRect(0f, 0f, w, h * .8f, sky)
+            sky.shader = null
+
+            star.color = 0x99E8DFFF.toInt()
+            for (i in 0..54) {
+                val x = ((i * 1973L % 10000L) / 10000f) * w
+                val y = ((i * 7919L % 10000L) / 10000f) * h * .43f
+                canvas.drawCircle(x, y, if (i % 7 == 0) 1.8f else 1f, star)
+            }
+
+            val sunX = w * .28f
+            val sunY = h * .49f
+            sky.shader = RadialGradient(sunX, sunY, h * .19f,
+                intArrayOf(0xB6F28DFF.toInt(), 0x44C05AFF, 0x00C05AFF), null, Shader.TileMode.CLAMP)
+            canvas.drawCircle(sunX, sunY, h * .19f, sky)
+            sky.shader = null
+            star.color = 0xFFFFC5F5.toInt()
+            canvas.drawCircle(sunX, sunY, h * .025f, star)
+
+            mountain.color = Color.rgb(20, 20, 55)
+            path.reset()
+            path.moveTo(0f, h * .64f)
+            path.cubicTo(w*.14f,h*.48f,w*.20f,h*.56f,w*.34f,h*.62f)
+            path.lineTo(w*.49f,h*.43f); path.lineTo(w*.56f,h*.53f)
+            path.lineTo(w*.74f,h*.31f); path.lineTo(w*.82f,h*.48f)
+            path.lineTo(w,h*.38f); path.lineTo(w,h); path.lineTo(0f,h); path.close()
+            canvas.drawPath(path, mountain)
+
+            mountain.shader = LinearGradient(0f,h*.43f,w*.6f,h*.8f,
+                intArrayOf(Color.rgb(49,35,94),Color.rgb(16,23,54)),null,Shader.TileMode.CLAMP)
+            path.reset()
+            path.moveTo(0f,h*.72f); path.lineTo(w*.17f,h*.59f); path.lineTo(w*.29f,h*.68f)
+            path.lineTo(w*.50f,h*.52f); path.lineTo(w*.67f,h*.65f); path.lineTo(w*.84f,h*.49f)
+            path.lineTo(w,h*.59f); path.lineTo(w,h); path.lineTo(0f,h); path.close()
+            canvas.drawPath(path,mountain); mountain.shader=null
+
+            lake.shader = LinearGradient(0f,h*.63f,0f,h,
+                intArrayOf(Color.rgb(42,31,91),Color.rgb(8,13,35)),null,Shader.TileMode.CLAMP)
+            canvas.drawRect(0f,h*.63f,w,h,lake); lake.shader=null
+            val reflection = Paint(Paint.ANTI_ALIAS_FLAG).apply { color=0x44D77BFF; strokeWidth=2f }
+            for (i in 0..20) {
+                val y=h*(.68f+i*.014f)
+                val half=(w*.04f)+(i*7f)
+                canvas.drawLine(sunX-half,y,sunX+half,y,reflection)
+            }
+            val vignette = Paint(Paint.ANTI_ALIAS_FLAG)
+            vignette.shader = RadialGradient(w*.5f,h*.48f,w*.75f,
+                intArrayOf(0x00000000,0x22000000,0x99000000),floatArrayOf(.35f,.72f,1f),Shader.TileMode.CLAMP)
+            canvas.drawRect(0f,0f,w,h,vignette)
+        }
+    }
 }
